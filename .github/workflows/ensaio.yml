@@ -59,7 +59,7 @@ jobs:
     outputs:
       um: ${{ steps.testes.outputs.um }}
       dois: ${{ steps.testes.outputs.dois }}
-      três: ${{ steps.testes.outputs.três }}
+      tres: ${{ steps.testes.outputs.tres }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +72,7 @@ jobs:
           if [ -e ensaio/falha ] || { [ -e ensaio/falha-uma-vez ] && [ "${GITHUB_RUN_ATTEMPT}" = "1" ]; }; then
             dois=falhou
           fi
-          { echo "um=passou"; echo "dois=${dois}"; echo "três=passou"; } >> "${GITHUB_OUTPUT}"
+          { echo "um=passou"; echo "dois=${dois}"; echo "tres=passou"; } >> "${GITHUB_OUTPUT}"
           [ "${dois}" = "passou" ]
 
   testes:
@@ -88,7 +88,7 @@ jobs:
     steps:
       - env:
           TESTAR: ${{ needs.decidir.outputs.testar }}
-          RESULTADO: ${{ needs.rodar-testes.outputs[matrix.parte] }}
+          RESULTADO: ${{ needs.rodar-testes.outputs[matrix.parte == 'três' && 'tres' || matrix.parte] }}
         run: |
           echo "testar=${TESTAR} resultado=${RESULTADO}"
           [ "${TESTAR}" = "false" ] || [ "${RESULTADO}" = "passou" ]
