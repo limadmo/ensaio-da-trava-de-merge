@@ -94,7 +94,7 @@ jobs:
           [ "${TESTAR}" = "false" ] || [ "${RESULTADO}" = "passou" ]
 
   auditoria:
-    name: ${{ needs.decidir.outputs.bateria == 'false' && 'Auditoria de pacotes, só na bateria' || 'Auditoria de pacotes' }}
+    name: Auditoria de pacotes${{ needs.decidir.outputs.bateria == 'false' && ', só na bateria' || '' }}
     needs: decidir
     if: needs.decidir.outputs.bateria != 'false'
     runs-on: ubuntu-24.04
@@ -103,7 +103,7 @@ jobs:
       - run: sleep 3
 
   imagem:
-    name: ${{ needs.decidir.outputs.bateria == 'false' && 'Imagem, só na bateria' || 'Imagem' }}
+    name: Imagem${{ needs.decidir.outputs.bateria == 'false' && ', só na bateria' || '' }}
     needs: decidir
     if: needs.decidir.outputs.bateria != 'false'
     runs-on: ubuntu-24.04
@@ -112,7 +112,7 @@ jobs:
       - run: sleep 10
 
   rotacao:
-    name: ${{ needs.decidir.outputs.bateria == 'false' && 'Ensaio de rotação, só na bateria' || 'Ensaio de rotação' }}
+    name: Ensaio de rotação${{ needs.decidir.outputs.bateria == 'false' && ', só na bateria' || '' }}
     needs: [decidir, imagem]
     if: ${{ !cancelled() && needs.decidir.result == 'success' && needs.decidir.outputs.bateria != 'false' }}
     runs-on: ubuntu-24.04
