@@ -1,0 +1,121 @@
+name: Ensaio
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ensaio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  decidir:
+    name: Decidir o que rodar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      bateria: ${{ steps.decisao.outputs.bateria }}
+      testar: ${{ steps.decisao.outputs.testar }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: decisao
+        env:
+          RASCUNHO: ${{ github.event.pull_request.draft }}
+        run: |
+          if [ -e ensaio/decidir-falha ]; then
+            echo "Falha de propósito."
+            exit 1
+          fi
+          bateria=true
+          testar=true
+          if [ "${RASCUNHO}" = "true" ] && [ -e ensaio/verde-no-rascunho ]; then
+            testar=false
+          elif [ "${RASCUNHO}" = "true" ]; then
+            bateria=false
+          fi
+          echo "bateria=${bateria}" >> "${GITHUB_OUTPUT}"
+          echo "testar=${testar}" >> "${GITHUB_OUTPUT}"
+
+  varredura:
+    name: Varredura (segredos)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: sleep 3
+
+  rodar-testes:
+    name: Rodar os testes
+    needs: decidir
+    if: needs.decidir.outputs.bateria != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      um: ${{ steps.testes.outputs.um }}
+      dois: ${{ steps.testes.outputs.dois }}
+      três: ${{ steps.testes.outputs.três }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: testes
+        if: needs.decidir.outputs.testar == 'true'
+        run: |
+          sleep 45
+          dois=passou
+          if [ -e ensaio/falha ] || { [ -e ensaio/falha-uma-vez ] && [ "${GITHUB_RUN_ATTEMPT}" = "1" ]; }; then
+            dois=falhou
+          fi
+          { echo "um=passou"; echo "dois=${dois}"; echo "três=passou"; } >> "${GITHUB_OUTPUT}"
+          [ "${dois}" = "passou" ]
+
+  testes:
+    name: Testes (${{ matrix.parte }})
+    needs: [decidir, rodar-testes]
+    if: ${{ !cancelled() && needs.decidir.outputs.bateria != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [um, dois, três]
+    steps:
+      - env:
+          TESTAR: ${{ needs.decidir.outputs.testar }}
+          RESULTADO: ${{ needs.rodar-testes.outputs[matrix.parte] }}
+        run: |
+          echo "testar=${TESTAR} resultado=${RESULTADO}"
+          [ "${TESTAR}" = "false" ] || [ "${RESULTADO}" = "passou" ]
+
+  auditoria:
+    name: ${{ needs.decidir.outputs.bateria == 'false' && 'Auditoria de pacotes, só na bateria' || 'Auditoria de pacotes' }}
+    needs: decidir
+    if: needs.decidir.outputs.bateria != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: sleep 3
+
+  imagem:
+    name: ${{ needs.decidir.outputs.bateria == 'false' && 'Imagem, só na bateria' || 'Imagem' }}
+    needs: decidir
+    if: needs.decidir.outputs.bateria != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: sleep 10
+
+  rotacao:
+    name: ${{ needs.decidir.outputs.bateria == 'false' && 'Ensaio de rotação, só na bateria' || 'Ensaio de rotação' }}
+    needs: [decidir, imagem]
+    if: ${{ !cancelled() && needs.decidir.result == 'success' && needs.decidir.outputs.bateria != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: sleep 3
